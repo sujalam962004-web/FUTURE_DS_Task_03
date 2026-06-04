@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Global Web Traffic 2026 — Funnel Analysis Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a; --surface: #1e293b; --surface2: #263045; --border: #334155;
+    --text: #f1f5f9; --muted: #94a3b8; --subtle: #64748b;
+    --indigo: #6366f1; --emerald: #10b981; --amber: #f59e0b;
+    --red: #ef4444; --blue: #3b82f6; --violet: #8b5cf6;
+    --orange: #f97316;
+    --card-bg: #1e293b;
+    --row-alt: #1a2540;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Inter',system-ui,sans-serif; font-size:13px; line-height:1.5; }
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+  /* ── Layout ── */
+  .container { max-width:1400px; margin:0 auto; padding:24px; }
+  .header { text-align:center; margin-bottom:32px; padding:32px; background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%); border-radius:16px; border:1px solid var(--border); position:relative; overflow:hidden; }
+  .header::before { content:''; position:absolute; top:-50%; left:-20%; width:60%; height:200%; background:radial-gradient(circle,rgba(99,102,241,.15) 0%,transparent 70%); pointer-events:none; }
+  .header::after  { content:''; position:absolute; top:-50%; right:-20%; width:60%; height:200%; background:radial-gradient(circle,rgba(16,185,129,.10) 0%,transparent 70%); pointer-events:none; }
+  .header h1 { font-size:2rem; font-weight:700; letter-spacing:-.5px; background:linear-gradient(135deg,#f1f5f9,#94a3b8); -webkit-background-clip:text; -webkit-text-fill-color:transparent; position:relative; }
+  .header p  { color:var(--muted); margin-top:8px; font-size:.875rem; position:relative; }
+  .badge-row { display:flex; gap:8px; justify-content:center; margin-top:14px; flex-wrap:wrap; position:relative; }
+  .badge { padding:4px 12px; border-radius:999px; font-size:.75rem; font-weight:600; letter-spacing:.4px; }
+  .badge-ind { background:rgba(99,102,241,.2); color:var(--indigo); border:1px solid rgba(99,102,241,.4); }
+  .badge-grn { background:rgba(16,185,129,.2); color:var(--emerald); border:1px solid rgba(16,185,129,.4); }
+  .badge-amb { background:rgba(245,158,11,.2); color:var(--amber); border:1px solid rgba(245,158,11,.4); }
+  .badge-red { background:rgba(239,68,68,.2); color:var(--red); border:1px solid rgba(239,68,68,.4); }
+  .badge-blu { background:rgba(59,130,246,.2); color:var(--blue); border:1px solid rgba(59,130,246,.4); }
+
+  /* ── KPI Grid ── */
+  .kpi-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:16px; margin-bottom:28px; }
+  .kpi-card { background:var(--card-bg); border-radius:12px; padding:20px; border:1px solid var(--border); position:relative; overflow:hidden; transition:transform .2s,box-shadow .2s; }
+  .kpi-card:hover { transform:translateY(-3px); box-shadow:0 12px 40px rgba(0,0,0,.4); }
+  .kpi-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; border-radius:12px 12px 0 0; }
+  .kpi-card.ind::before { background:var(--indigo); }
+  .kpi-card.grn::before { background:var(--emerald); }
+  .kpi-card.amb::before { background:var(--amber); }
+  .kpi-card.red::before { background:var(--red); }
+  .kpi-card.blu::before { background:var(--blue); }
+  .kpi-label { font-size:.7rem; font-weight:600; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); margin-bottom:8px; }
+  .kpi-value { font-size:1.75rem; font-weight:700; line-height:1; margin-bottom:4px; }
+  .kpi-card.ind .kpi-value { color:var(--indigo); }
+  .kpi-card.grn .kpi-value { color:var(--emerald); }
+  .kpi-card.amb .kpi-value { color:var(--amber); }
+  .kpi-card.red .kpi-value { color:var(--red); }
+  .kpi-card.blu .kpi-value { color:var(--blue); }
+  .kpi-sub { font-size:.75rem; color:var(--subtle); }
+
+  /* ── Section headers ── */
+  .section-title { font-size:1rem; font-weight:600; padding:12px 16px; border-radius:8px 8px 0 0; display:flex; align-items:center; gap:10px; letter-spacing:.3px; }
+  .section-title.ind { background:linear-gradient(90deg,var(--indigo),rgba(99,102,241,.6)); }
+  .section-title.grn { background:linear-gradient(90deg,var(--emerald),rgba(16,185,129,.6)); }
+  .section-title.amb { background:linear-gradient(90deg,var(--amber),rgba(245,158,11,.6)); }
+  .section-title.red { background:linear-gradient(90deg,var(--red),rgba(239,68,68,.6)); }
+  .section-title.blu { background:linear-gradient(90deg,var(--blue),rgba(59,130,246,.6)); }
+  .section-title .icon { font-size:1.1rem; }
+
+  /* ── Tables ── */
+  .table-wrap { background:var(--card-bg); border-radius:0 0 12px 12px; border:1px solid var(--border); border-top:none; overflow:hidden; margin-bottom:28px; }
+  table { width:100%; border-collapse:collapse; }
+  thead th { background:#0d1829; color:var(--muted); font-size:.7rem; font-weight:600; text-transform:uppercase; letter-spacing:.6px; padding:10px 14px; text-align:right; border-bottom:1px solid var(--border); white-space:nowrap; }
+  thead th:first-child { text-align:left; }
+  tbody tr { border-bottom:1px solid rgba(51,65,85,.5); transition:background .15s; }
+  tbody tr:last-child { border-bottom:none; }
+  tbody tr:hover { background:rgba(99,102,241,.07); }
+  tbody tr:nth-child(even) { background:var(--row-alt); }
+  tbody tr:nth-child(even):hover { background:rgba(99,102,241,.07); }
+  tbody td { padding:10px 14px; text-align:right; font-size:.82rem; color:var(--muted); }
+  tbody td:first-child { text-align:left; color:var(--text); font-weight:600; }
+
+  /* ── Progress bars in table ── */
+  .progress-cell { display:flex; align-items:center; gap:8px; justify-content:flex-end; }
+  .progress-bar { flex:1; max-width:80px; height:6px; background:rgba(255,255,255,.08); border-radius:999px; overflow:hidden; }
+  .progress-fill { height:100%; border-radius:999px; }
+  .progress-val { min-width:48px; text-align:right; }
+
+  /* ── Pill badges ── */
+  .pill { display:inline-block; padding:2px 10px; border-radius:999px; font-size:.7rem; font-weight:600; }
+  .pill-ind { background:rgba(99,102,241,.2); color:var(--indigo); }
+  .pill-grn { background:rgba(16,185,129,.2); color:var(--emerald); }
+  .pill-amb { background:rgba(245,158,11,.2); color:var(--amber); }
+  .pill-red { background:rgba(239,68,68,.2); color:var(--red); }
+  .pill-blu { background:rgba(59,130,246,.2); color:var(--blue); }
+
+  /* ── Charts grid ── */
+  .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:28px; }
+  .chart-card { background:var(--card-bg); border-radius:12px; border:1px solid var(--border); padding:20px; }
+  .chart-card.wide { grid-column:1/-1; }
+  .chart-title { font-size:.85rem; font-weight:600; color:var(--text); margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+  .chart-title span { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  canvas { max-height:300px; }
+
+  /* ── Funnel viz ── */
+  .funnel-container { background:var(--card-bg); border-radius:12px; border:1px solid var(--border); padding:24px; margin-bottom:28px; }
+  .funnel-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:0; align-items:end; margin-top:20px; }
+  .funnel-col { display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .funnel-bar { width:70%; border-radius:8px 8px 0 0; transition:height .6s ease; position:relative; cursor:pointer; }
+  .funnel-bar:hover { filter:brightness(1.2); }
+  .funnel-label { font-size:.72rem; text-align:center; color:var(--muted); max-width:80px; word-break:break-word; }
+  .funnel-val { font-size:.75rem; font-weight:700; color:var(--text); }
+  .funnel-axis { display:grid; grid-template-columns:repeat(4,1fr); text-align:center; margin-top:10px; }
+  .funnel-stage { font-size:.7rem; font-weight:600; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); }
+  .funnel-arrow { font-size:1.2rem; color:var(--subtle); text-align:center; margin:0 4px; display:flex; align-items:center; justify-content:center; padding-bottom:0; }
+
+  /* ── Drop-off heatmap ── */
+  .dropoff-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:28px; }
+  .dropoff-card { background:var(--card-bg); border-radius:10px; border:1px solid var(--border); padding:16px; }
+  .dropoff-stage { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin-bottom:12px; }
+  .dropoff-item { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid rgba(51,65,85,.4); }
+  .dropoff-item:last-child { border-bottom:none; }
+  .dropoff-name { font-size:.8rem; color:var(--text); font-weight:500; }
+  .dropoff-pct { font-size:.82rem; font-weight:700; }
+  .dropoff-bar-wrap { width:100%; height:4px; background:rgba(255,255,255,.08); border-radius:999px; margin-top:3px; overflow:hidden; }
+  .dropoff-bar-fill { height:100%; border-radius:999px; }
+
+  /* ── Recs ── */
+  .recs-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:20px; }
+  .rec-card { background:var(--surface2); border-radius:10px; padding:16px; border-left:3px solid; display:flex; flex-direction:column; gap:6px; transition:transform .15s; }
+  .rec-card:hover { transform:translateX(3px); }
+  .rec-header { display:flex; align-items:center; gap:10px; }
+  .rec-priority { font-size:.65rem; font-weight:700; text-transform:uppercase; letter-spacing:.7px; padding:2px 8px; border-radius:4px; }
+  .rec-title { font-size:.85rem; font-weight:600; color:var(--text); }
+  .rec-body { font-size:.8rem; color:var(--muted); line-height:1.5; }
+
+  /* ── Tabs ── */
+  .tabs { display:flex; gap:4px; margin-bottom:-1px; }
+  .tab { padding:10px 20px; font-size:.82rem; font-weight:600; border-radius:8px 8px 0 0; cursor:pointer; border:1px solid var(--border); border-bottom:none; transition:background .15s; color:var(--muted); background:rgba(30,41,59,.5); }
+  .tab.active { background:var(--card-bg); color:var(--text); }
+  .tab-content { display:none; }
+  .tab-content.active { display:block; }
+
+  /* ── Footer ── */
+  .footer { text-align:center; padding:20px; color:var(--subtle); font-size:.75rem; border-top:1px solid var(--border); margin-top:12px; }
+
+  /* ── Market flags ── */
+  .flag { width:20px; height:14px; display:inline-block; border-radius:2px; font-size:1rem; }
+
+  @media(max-width:900px) {
+    .kpi-grid { grid-template-columns:repeat(2,1fr); }
+    .charts-grid { grid-template-columns:1fr; }
+    .recs-grid { grid-template-columns:1fr; }
+    .dropoff-grid { grid-template-columns:1fr; }
+    .funnel-grid { grid-template-columns:repeat(4,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<!-- ── Header ── -->
+<div class="header">
+  <h1>🌐 Global Web Traffic 2026</h1>
+  <p>Funnel Analysis Dashboard &nbsp;·&nbsp; 1,500 Domains &nbsp;·&nbsp; 6 Markets &nbsp;·&nbsp; 7 Channels</p>
+  <div class="badge-row">
+    <span class="badge badge-ind">Traffic → Lead</span>
+    <span class="badge badge-grn">Lead → Customer</span>
+    <span class="badge badge-amb">Drop-off Analysis</span>
+    <span class="badge badge-red">Channel Performance</span>
+    <span class="badge badge-blu">Market Insights</span>
+  </div>
+</div>
+
+<!-- ── KPI Cards ── -->
+<div class="kpi-grid">
+  <div class="kpi-card blu">
+    <div class="kpi-label">Total Monthly Visitors</div>
+    <div class="kpi-value">75.8B</div>
+    <div class="kpi-sub">Across all 1,500 domains</div>
+  </div>
+  <div class="kpi-card ind">
+    <div class="kpi-label">Traffic → Lead Rate</div>
+    <div class="kpi-value">18.2%</div>
+    <div class="kpi-sub">Avg across all channels</div>
+  </div>
+  <div class="kpi-card grn">
+    <div class="kpi-label">Lead → Customer Rate</div>
+    <div class="kpi-value">14.3%</div>
+    <div class="kpi-sub">Conversion rate</div>
+  </div>
+  <div class="kpi-card amb">
+    <div class="kpi-label">Best Channel</div>
+    <div class="kpi-value" style="font-size:1.3rem">Streaming</div>
+    <div class="kpi-sub">88.7% T2L rate</div>
+  </div>
+  <div class="kpi-card red">
+    <div class="kpi-label">Overall Conv Rate</div>
+    <div class="kpi-value">2.60%</div>
+    <div class="kpi-sub">End-to-end funnel</div>
+  </div>
+</div>
+
+<!-- ── Tabs ── -->
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('funnel')">📈 Funnel View</div>
+  <div class="tab" onclick="switchTab('channels')">📊 Channels</div>
+  <div class="tab" onclick="switchTab('markets')">🌍 Markets</div>
+  <div class="tab" onclick="switchTab('dropoff')">📉 Drop-off</div>
+  <div class="tab" onclick="switchTab('recs')">💡 Recommendations</div>
+</div>
+
+<!-- ════ TAB: FUNNEL ════ -->
+<div id="tab-funnel" class="tab-content active">
+
+  <!-- Funnel Visualization -->
+  <div class="funnel-container">
+    <div class="section-title ind" style="border-radius:8px; margin-bottom:0">
+      <span class="icon">🔻</span> Conversion Funnel — All Channels Combined
+    </div>
+    <div id="funnel-viz" style="margin-top:24px;"></div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title"><span style="background:var(--indigo)"></span>Visitors vs Leads vs Customers by Channel</div>
+      <canvas id="chartFunnelBar"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><span style="background:var(--emerald)"></span>Traffic-to-Lead % by Channel</div>
+      <canvas id="chartT2L"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><span style="background:var(--amber)"></span>Lead-to-Customer % by Channel</div>
+      <canvas id="chartL2C"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><span style="background:var(--red)"></span>Bounce Rate by Channel</div>
+      <canvas id="chartBounce"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ════ TAB: CHANNELS ════ -->
+<div id="tab-channels" class="tab-content">
+  <div class="section-title ind">
+    <span class="icon">📈</span> Conversion Funnel by Channel
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Channel</th><th>Visitors</th><th>Engaged</th><th>Leads</th>
+          <th>Customers</th><th>Avg Bounce</th><th>Avg Session</th><th>Stickiness</th>
+          <th>T2L %</th><th>L2C %</th><th>Overall Conv</th>
+        </tr>
+      </thead>
+      <tbody id="channel-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ════ TAB: MARKETS ════ -->
+<div id="tab-markets" class="tab-content">
+  <div class="section-title grn">
+    <span class="icon">🌍</span> Market Performance Analysis
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Market</th><th>Domains</th><th>Visitors</th><th>Engaged</th><th>Leads</th>
+          <th>Customers</th><th>Avg Bounce</th><th>Avg Session</th><th>Stickiness</th>
+          <th>T2L %</th><th>L2C %</th>
+        </tr>
+      </thead>
+      <tbody id="market-tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title"><span style="background:var(--emerald)"></span>T2L% by Market</div>
+      <canvas id="chartMktT2L"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><span style="background:var(--blue)"></span>Stickiness Score by Market</div>
+      <canvas id="chartMktStick"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ════ TAB: DROP-OFF ════ -->
+<div id="tab-dropoff" class="tab-content">
+  <div class="section-title red">
+    <span class="icon">📉</span> Drop-off Analysis by Funnel Stage
+  </div>
+  <div class="table-wrap" style="margin-bottom:20px">
+    <table>
+      <thead>
+        <tr>
+          <th>Channel</th>
+          <th>Stage 1: Visitors → Engaged</th><th>Lost %</th>
+          <th>Stage 2: Engaged → Leads</th><th>Lost %</th>
+          <th>Stage 3: Leads → Customers</th><th>Lost %</th>
+          <th>Total Drop %</th>
+        </tr>
+      </thead>
+      <tbody id="dropoff-tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="dropoff-grid" id="dropoff-cards"></div>
+
+  <div class="chart-card wide" style="border-radius:12px; border:1px solid var(--border); padding:20px; margin-bottom:28px;">
+    <div class="chart-title"><span style="background:var(--red)"></span>Drop-off % at Each Funnel Stage by Channel</div>
+    <canvas id="chartDropoff" style="max-height:320px;"></canvas>
+  </div>
+</div>
+
+<!-- ════ TAB: RECOMMENDATIONS ════ -->
+<div id="tab-recs" class="tab-content">
+  <div class="section-title amb">
+    <span class="icon">💡</span> Actionable Recommendations
+  </div>
+  <div class="table-wrap" style="padding:0; border-top:none; border-radius:0 0 12px 12px;">
+    <div class="recs-grid">
+      <div class="rec-card" style="border-color:var(--red)">
+        <div class="rec-header">
+          <span class="rec-priority" style="background:rgba(239,68,68,.2);color:var(--red)">🔴 Critical</span>
+          <span class="rec-title">Fix Search Channel Drop-off</span>
+        </div>
+        <div class="rec-body">Search has the lowest T2L rate at just <strong style="color:var(--red)">2.86%</strong> vs 7%+ for other channels. Despite driving 11.9B monthly visitors, only 341M become leads. Implement intent-based landing pages, contextual lead capture, and improve session depth through related content recommendations.</div>
+      </div>
+      <div class="rec-card" style="border-color:var(--orange)">
+        <div class="rec-header">
+          <span class="rec-priority" style="background:rgba(249,115,22,.2);color:var(--orange)">🟠 High</span>
+          <span class="rec-title">Monetize Streaming's Lead Pipeline</span>
+        </div>
+        <div class="rec-body">Streaming leads all channels at <strong style="color:var(--emerald)">88.68% T2L</strong> but converts only <strong style="color:var(--red)">18.86% L2C</strong>. The massive lead pool (9.5B) is underutilised. Add in-stream subscription CTAs, freemium-to-premium journeys, and personalised upsell triggers at engagement peaks.</div>
+      </div>
+      <div class="rec-card" style="border-color:var(--amber)">
+        <div class="rec-header">
+          <span class="rec-priority" style="background:rgba(245,158,11,.2);color:var(--amber)">🟡 Medium</span>
+          <span class="rec-title">Reduce 43% Average Bounce Rate</span>
+        </div>
+        <div class="rec-body">Average bounce of <strong style="color:var(--amber)">42–46%</strong> across Finance, E-commerce, Social, and News means nearly half of all traffic exits immediately. Run A/B tests on hero content, improve mobile load times under 2s, personalise first-screen content, and add exit-intent capture modals.</div>
+      </div>
+      <div class="rec-card" style="border-color:var(--emerald)">
+        <div class="rec-header">
+          <span class="rec-priority" style="background:rgba(16,185,129,.2);color:var(--emerald)">🟢 Growth</span>
+          <span class="rec-title">Scale Social & News Investment</span>
+        </div>
+        <div class="rec-body">Social (<strong style="color:var(--emerald)">7.34% T2L</strong>) and News (<strong style="color:var(--emerald)">7.63% T2L</strong>) are above-average performers with large audiences. Increase paid retargeting, newsletter sign-up campaigns, and social commerce integrations to extract more value from already-engaged audiences.</div>
+      </div>
+      <div class="rec-card" style="border-color:var(--blue)">
+        <div class="rec-header">
+          <span class="rec-priority" style="background:rgba(59,130,246,.2);color:var(--blue)">🔵 Insight</span>
+          <span class="rec-title">Capitalise on BR & IN Engagement</span>
+        </div>
+        <div class="rec-body">Brazil (stickiness <strong style="color:var(--blue)">27.9</strong>) and India (<strong style="color:var(--blue)">27.7</strong>) are the highest-stickiness markets with T2L rates of 16.36% and 16.15%. Launch localised landing experiences, vernacular content strategies, and region-specific pricing to convert this engagement into revenue.</div>
+      </div>
+      <div class="rec-card" style="border-color:var(--violet)">
+        <div class="rec-header">
+          <span class="rec-priority" style="background:rgba(139,92,246,.2);color:var(--violet)">🟣 Strategic</span>
+          <span class="rec-title">Build Mid-Funnel Nurture Tracks</span>
+        </div>
+        <div class="rec-body">The Stage 2 drop (Engaged → Lead) averages <strong style="color:var(--violet)">85–95%</strong> across non-streaming channels. Introduce email nurture sequences, push notifications, retargeting pixels on engaged-but-unconverted users, and value-exchange micro-conversions (quizzes, calculators, free tools) to recover this massive loss.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  Global Web Traffic 2026 Funnel Analysis &nbsp;·&nbsp; 1,500 domains &nbsp;·&nbsp; Data crawled Feb 2026 &nbsp;·&nbsp; Dashboard generated June 2026
+</div>
+
+</div><!-- /container -->
+
+<script>
+// ── Data ─────────────────────────────────────────────────────────────────────
+const CAT = [{"category":"Streaming","visitors":10698534100,"engaged":8256436360,"leads":9487588392,"customers":1788961375,"bounce":22.8,"session":1505.0,"stickiness":114.91,"t2l":88.68,"l2c":18.86,"ovr":16.7216,"drop1":2442097740,"drop2":-1231152032,"drop3":7698627017,"dropPct1":22.8,"dropPct2":-14.9,"dropPct3":81.1,"totalDrop":83.28},{"category":"Tech","visitors":9164248433,"engaged":5028305159,"leads":707268459,"customers":32659468,"bounce":45.1,"session":369.0,"stickiness":14.07,"t2l":7.72,"l2c":4.62,"ovr":0.3564,"drop1":4135943274,"drop2":4321036700,"drop3":674608991,"dropPct1":45.1,"dropPct2":85.9,"dropPct3":95.4,"totalDrop":99.64},{"category":"News","visitors":10605593555,"engaged":5817301873,"leads":809077955,"customers":36406329,"bounce":45.1,"session":359.0,"stickiness":13.91,"t2l":7.63,"l2c":4.5,"ovr":0.3433,"drop1":4788291682,"drop2":5008223918,"drop3":772671626,"dropPct1":45.1,"dropPct2":86.1,"dropPct3":95.5,"totalDrop":99.66},{"category":"Social","visitors":12371203697,"engaged":6741128658,"leads":908642268,"customers":39946470,"bounce":45.5,"session":351.0,"stickiness":13.48,"t2l":7.34,"l2c":4.4,"ovr":0.3229,"drop1":5630075039,"drop2":5832486390,"drop3":868695798,"dropPct1":45.5,"dropPct2":86.5,"dropPct3":95.6,"totalDrop":99.68},{"category":"E-commerce","visitors":10137032429,"engaged":5500288092,"leads":735110957,"customers":32738608,"bounce":45.7,"session":355.0,"stickiness":13.36,"t2l":7.25,"l2c":4.45,"ovr":0.323,"drop1":4636744337,"drop2":4765177135,"drop3":702372349,"dropPct1":45.7,"dropPct2":86.6,"dropPct3":95.5,"totalDrop":99.68},{"category":"Finance","visitors":10861574041,"engaged":5870432069,"leads":779626297,"customers":34438848,"bounce":46.0,"session":353.0,"stickiness":13.28,"t2l":7.18,"l2c":4.42,"ovr":0.3171,"drop1":4991141972,"drop2":5090805772,"drop3":745187449,"dropPct1":46.0,"dropPct2":86.7,"dropPct3":95.6,"totalDrop":99.68},{"category":"Search","visitors":11922925315,"engaged":6891534243,"leads":341459923,"customers":5298074,"bounce":42.2,"session":124.0,"stickiness":4.95,"t2l":2.86,"l2c":1.55,"ovr":0.0444,"drop1":5031391072,"drop2":6550074320,"drop3":336161849,"dropPct1":42.2,"dropPct2":95.0,"dropPct3":98.4,"totalDrop":99.96}];
+
+const MKT = [{"market":"BR","domains":255,"visitors":13003315570,"engaged":7616791532,"leads":2126829232,"customers":133770320,"bounce":41.4,"session":502.0,"stickiness":27.92,"t2l":16.36,"l2c":6.29},{"market":"IN","domains":237,"visitors":12689040680,"engaged":7397625052,"leads":2049557280,"customers":129268609,"bounce":41.7,"session":503.0,"stickiness":27.71,"t2l":16.15,"l2c":6.31},{"market":"JP","domains":265,"visitors":12603520573,"engaged":7440238677,"leads":2013926612,"customers":121720433,"bounce":41.0,"session":482.0,"stickiness":27.07,"t2l":15.98,"l2c":6.04},{"market":"GB","domains":235,"visitors":11992236607,"engaged":6990381882,"leads":1842016194,"customers":111590012,"bounce":41.7,"session":484.0,"stickiness":26.35,"t2l":15.36,"l2c":6.06},{"market":"US","domains":265,"visitors":12753133437,"engaged":7287982633,"leads":1898142700,"customers":113528647,"bounce":42.9,"session":477.0,"stickiness":26.04,"t2l":14.88,"l2c":5.98},{"market":"DE","domains":243,"visitors":12719864703,"engaged":7295161712,"leads":1509678177,"customers":76275205,"bounce":42.6,"session":403.0,"stickiness":20.69,"t2l":11.87,"l2c":5.05}];
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function fmt(n){
+  if(n>=1e9) return (n/1e9).toFixed(1)+'B';
+  if(n>=1e6) return (n/1e6).toFixed(1)+'M';
+  if(n>=1e3) return (n/1e3).toFixed(0)+'K';
+  return n.toFixed(0);
+}
+function pct(v, dec=1){ return v.toFixed(dec)+'%'; }
+function colByT2L(t){ return t>40?'#6366f1':t>7?'#10b981':t>4?'#f59e0b':'#ef4444'; }
+function severity(p){ return p>90?'#ef4444':p>80?'#f97316':p>60?'#f59e0b':'#10b981'; }
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+let chartsInited = {};
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach((t,i)=>{ t.classList.toggle('active', ['funnel','channels','markets','dropoff','recs'][i]===name); });
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if(!chartsInited[name]){ buildCharts(name); chartsInited[name]=true; }
+}
+
+// ── Funnel Visualization ──────────────────────────────────────────────────────
+function buildFunnelViz(){
+  const totV = CAT.reduce((a,r)=>a+r.visitors,0);
+  const totE = CAT.reduce((a,r)=>a+r.engaged,0);
+  const totL = CAT.reduce((a,r)=>a+r.leads,0);
+  const totC = CAT.reduce((a,r)=>a+r.customers,0);
+  const stages=[
+    {label:'Visitors',val:totV,color:'#3b82f6'},
+    {label:'Engaged',val:totE,color:'#6366f1'},
+    {label:'Leads',val:totL,color:'#8b5cf6'},
+    {label:'Customers',val:totC,color:'#10b981'},
+  ];
+  const max=Math.max(...stages.map(s=>s.val));
+  const container=document.getElementById('funnel-viz');
+  let html=`<div style="display:flex;align-items:flex-end;justify-content:center;gap:0;height:200px;padding:0 40px;">`;
+  stages.forEach((s,i)=>{
+    const h=Math.max(30,(s.val/max)*180);
+    const pctVal=i>0?((s.val/stages[i-1].val)*100).toFixed(1):'100';
+    if(i>0) html+=`<div style="display:flex;align-items:center;padding-bottom:${h/2}px;color:#475569;font-size:1rem;">→<div style="font-size:.65rem;color:${s.color};font-weight:700;transform:translateY(-4px)">${pctVal}%</div></div>`;
+    html+=`<div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+      <div style="font-size:.75rem;font-weight:700;color:${s.color}">${fmt(s.val)}</div>
+      <div style="width:120px;height:${h}px;background:linear-gradient(180deg,${s.color}99,${s.color}44);border-radius:8px 8px 0 0;border:1px solid ${s.color}55;"></div>
+      <div style="font-size:.72rem;color:#94a3b8;font-weight:600">${s.label}</div>
+    </div>`;
+  });
+  html+=`</div>`;
+  // Conversion summary row
+  html+=`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px;">`;
+  const conversions=[
+    {label:'Visitors → Engaged',rate:totE/totV*100,color:'#6366f1',note:'Engagement Rate'},
+    {label:'Engaged → Leads',rate:totL/totE*100,color:'#8b5cf6',note:'Lead Qualification Rate'},
+    {label:'Leads → Customers',rate:totC/totL*100,color:'#10b981',note:'Close Rate'},
+  ];
+  conversions.forEach(c=>{
+    html+=`<div style="background:#1a2540;border-radius:8px;padding:14px;border:1px solid #334155;text-align:center;">
+      <div style="font-size:.72rem;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px">${c.label}</div>
+      <div style="font-size:1.8rem;font-weight:700;color:${c.color};margin:4px 0">${c.rate.toFixed(1)}%</div>
+      <div style="font-size:.7rem;color:#64748b">${c.note}</div>
+      <div style="height:4px;background:#1e293b;border-radius:999px;margin-top:8px;overflow:hidden">
+        <div style="width:${Math.min(100,c.rate)}%;height:100%;background:${c.color};border-radius:999px;"></div>
+      </div>
+    </div>`;
+  });
+  html+=`</div>`;
+  container.innerHTML=html;
+}
+
+// ── Channel table ─────────────────────────────────────────────────────────────
+function buildChannelTable(){
+  const tbody=document.getElementById('channel-tbody');
+  tbody.innerHTML=CAT.map(r=>{
+    const color=colByT2L(r.t2l);
+    return `<tr>
+      <td>${r.category}</td>
+      <td>${fmt(r.visitors)}</td>
+      <td>${fmt(r.engaged)}</td>
+      <td>${fmt(r.leads)}</td>
+      <td>${fmt(r.customers)}</td>
+      <td><span style="color:${r.bounce>50?'#ef4444':r.bounce>40?'#f59e0b':'#10b981'}">${r.bounce}%</span></td>
+      <td>${r.session}s</td>
+      <td>${r.stickiness}</td>
+      <td><div class="progress-cell"><div class="progress-bar"><div class="progress-fill" style="width:${Math.min(100,r.t2l)}%;background:${color}"></div></div><span class="progress-val" style="color:${color}">${r.t2l}%</span></div></td>
+      <td style="color:${r.l2c>10?'#10b981':r.l2c>5?'#f59e0b':'#ef4444'}">${r.l2c}%</td>
+      <td style="color:#94a3b8">${r.ovr}%</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Market table ──────────────────────────────────────────────────────────────
+const flags={'BR':'🇧🇷','IN':'🇮🇳','JP':'🇯🇵','GB':'🇬🇧','US':'🇺🇸','DE':'🇩🇪'};
+function buildMarketTable(){
+  const tbody=document.getElementById('market-tbody');
+  tbody.innerHTML=MKT.map(r=>{
+    const color=r.t2l>16?'#10b981':r.t2l>14?'#6366f1':'#f59e0b';
+    return `<tr>
+      <td>${flags[r.market]||''} ${r.market}</td>
+      <td>${r.domains}</td>
+      <td>${fmt(r.visitors)}</td>
+      <td>${fmt(r.engaged)}</td>
+      <td>${fmt(r.leads)}</td>
+      <td>${fmt(r.customers)}</td>
+      <td style="color:${r.bounce<42?'#10b981':'#f59e0b'}">${r.bounce}%</td>
+      <td>${r.session}s</td>
+      <td style="color:${r.stickiness>27?'#6366f1':r.stickiness>24?'#3b82f6':'#94a3b8'}">${r.stickiness}</td>
+      <td><div class="progress-cell"><div class="progress-bar"><div class="progress-fill" style="width:${r.t2l/20*100}%;background:${color}"></div></div><span class="progress-val" style="color:${color}">${r.t2l}%</span></div></td>
+      <td style="color:${r.l2c>6?'#10b981':'#f59e0b'}">${r.l2c}%</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Drop-off table ────────────────────────────────────────────────────────────
+function buildDropoffTable(){
+  const tbody=document.getElementById('dropoff-tbody');
+  tbody.innerHTML=CAT.map(r=>{
+    const p1=Math.abs(r.dropPct1), p2=Math.abs(r.dropPct2>0?r.dropPct2:0), p3=Math.abs(r.dropPct3);
+    return `<tr>
+      <td>${r.category}</td>
+      <td>${fmt(Math.abs(r.drop1))}</td>
+      <td style="color:${severity(p1)}">${p1.toFixed(1)}%</td>
+      <td>${r.drop2>0?fmt(r.drop2):'N/A'}</td>
+      <td style="color:${r.drop2>0?severity(p2):'#10b981'}">${r.drop2>0?p2.toFixed(1)+'%':'Overshoot'}</td>
+      <td>${fmt(Math.abs(r.drop3))}</td>
+      <td style="color:${severity(p3)}">${p3.toFixed(1)}%</td>
+      <td style="font-weight:700;color:${r.totalDrop>99?'#ef4444':r.totalDrop>90?'#f97316':'#f59e0b'}">${r.totalDrop}%</td>
+    </tr>`;
+  }).join('');
+
+  // Drop-off cards (by stage)
+  const stages=[
+    {key:'dropPct1',label:'Stage 1: Visitors → Engaged (Bounce)',color:'#6366f1'},
+    {key:'dropPct2',label:'Stage 2: Engaged → Leads (Disqualification)',color:'#f97316'},
+    {key:'dropPct3',label:'Stage 3: Leads → Customers (Close Failure)',color:'#ef4444'},
+  ];
+  const cardsDiv=document.getElementById('dropoff-cards');
+  cardsDiv.innerHTML=stages.map(st=>{
+    const sorted=[...CAT].filter(r=>st.key==='dropPct2'?r.drop2>0:true).sort((a,b)=>Math.abs(b[st.key])-Math.abs(a[st.key]));
+    const maxP=Math.max(...sorted.map(r=>Math.abs(r[st.key])));
+    return `<div class="dropoff-card">
+      <div class="dropoff-stage">${st.label}</div>
+      ${sorted.map(r=>{
+        const v=Math.abs(r[st.key]);
+        const col=severity(v);
+        return `<div class="dropoff-item">
+          <div>
+            <div class="dropoff-name">${r.category}</div>
+            <div class="dropoff-bar-wrap"><div class="dropoff-bar-fill" style="width:${v/maxP*100}%;background:${col}"></div></div>
+          </div>
+          <div class="dropoff-pct" style="color:${col}">${v.toFixed(1)}%</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }).join('');
+}
+
+// ── Chart.js defaults ─────────────────────────────────────────────────────────
+Chart.defaults.color='#94a3b8';
+Chart.defaults.borderColor='rgba(51,65,85,.6)';
+Chart.defaults.font.family='Inter,system-ui,sans-serif';
+Chart.defaults.font.size=11;
+
+const COLORS=['#6366f1','#10b981','#f59e0b','#ef4444','#3b82f6','#8b5cf6','#f97316'];
+
+function makeBar(id, labels, datasets, opts={}){
+  const ctx=document.getElementById(id);
+  if(!ctx) return;
+  new Chart(ctx,{type:'bar',data:{labels,datasets},options:{
+    responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{position:'bottom',labels:{boxWidth:12,padding:12,color:'#94a3b8'}},tooltip:{backgroundColor:'#1e293b',titleColor:'#f1f5f9',bodyColor:'#94a3b8',borderColor:'#334155',borderWidth:1}},
+    scales:{x:{grid:{color:'rgba(51,65,85,.4)'},ticks:{color:'#64748b'}},y:{grid:{color:'rgba(51,65,85,.4)'},ticks:{color:'#64748b',...(opts.yFormat?{callback:opts.yFormat}:{})}}},
+    ...opts.extra
+  }});
+}
+
+function buildCharts(tab){
+  if(tab==='funnel'){
+    const cats=CAT.map(r=>r.category);
+    makeBar('chartFunnelBar',cats,[
+      {label:'Visitors',data:CAT.map(r=>r.visitors/1e9),backgroundColor:'#3b82f699',borderColor:'#3b82f6',borderWidth:1},
+      {label:'Leads',data:CAT.map(r=>r.leads/1e9),backgroundColor:'#6366f199',borderColor:'#6366f1',borderWidth:1},
+      {label:'Customers',data:CAT.map(r=>r.customers/1e9),backgroundColor:'#10b98199',borderColor:'#10b981',borderWidth:1},
+    ],{yFormat:v=>v.toFixed(1)+'B'});
+
+    makeBar('chartT2L',cats,[
+      {label:'T2L %',data:CAT.map(r=>r.t2l),backgroundColor:CAT.map(r=>colByT2L(r.t2l)+'cc'),borderColor:CAT.map(r=>colByT2L(r.t2l)),borderWidth:1},
+    ],{yFormat:v=>v+'%'});
+
+    makeBar('chartL2C',cats,[
+      {label:'L2C %',data:CAT.map(r=>r.l2c),backgroundColor:'#f59e0b99',borderColor:'#f59e0b',borderWidth:1},
+    ],{yFormat:v=>v+'%'});
+
+    makeBar('chartBounce',cats,[
+      {label:'Bounce %',data:CAT.map(r=>r.bounce),backgroundColor:CAT.map(r=>r.bounce>45?'#ef444499':'#10b98199'),borderColor:CAT.map(r=>r.bounce>45?'#ef4444':'#10b981'),borderWidth:1},
+    ],{yFormat:v=>v+'%'});
+  }
+
+  if(tab==='markets'){
+    const mktLabels=MKT.map(r=>flags[r.market]||'' +' '+r.market);
+    makeBar('chartMktT2L',MKT.map(r=>r.market),[
+      {label:'T2L %',data:MKT.map(r=>r.t2l),backgroundColor:MKT.map((_,i)=>COLORS[i]+'cc'),borderColor:MKT.map((_,i)=>COLORS[i]),borderWidth:1},
+    ],{yFormat:v=>v+'%'});
+    makeBar('chartMktStick',MKT.map(r=>r.market),[
+      {label:'Stickiness',data:MKT.map(r=>r.stickiness),backgroundColor:'#6366f199',borderColor:'#6366f1',borderWidth:1},
+    ]);
+  }
+
+  if(tab==='dropoff'){
+    const ctx=document.getElementById('chartDropoff');
+    if(ctx) new Chart(ctx,{type:'bar',
+      data:{labels:CAT.map(r=>r.category),
+        datasets:[
+          {label:'Stage 1 Drop %',data:CAT.map(r=>r.dropPct1),backgroundColor:'#6366f166',borderColor:'#6366f1',borderWidth:1},
+          {label:'Stage 2 Drop %',data:CAT.map(r=>Math.max(0,r.dropPct2)),backgroundColor:'#f9731666',borderColor:'#f97316',borderWidth:1},
+          {label:'Stage 3 Drop %',data:CAT.map(r=>r.dropPct3),backgroundColor:'#ef444466',borderColor:'#ef4444',borderWidth:1},
+        ]},
+      options:{responsive:true,maintainAspectRatio:true,
+        plugins:{legend:{position:'bottom',labels:{boxWidth:12,padding:12,color:'#94a3b8'}},tooltip:{backgroundColor:'#1e293b',titleColor:'#f1f5f9',bodyColor:'#94a3b8',borderColor:'#334155',borderWidth:1}},
+        scales:{x:{grid:{color:'rgba(51,65,85,.4)'},ticks:{color:'#64748b'}},y:{grid:{color:'rgba(51,65,85,.4)'},ticks:{color:'#64748b',callback:v=>v+'%'},max:100}}}
+    });
+  }
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+buildFunnelViz();
+buildChannelTable();
+buildMarketTable();
+buildDropoffTable();
+buildCharts('funnel');
+chartsInited['funnel']=true;
+</script>
+</body>
+</html>
